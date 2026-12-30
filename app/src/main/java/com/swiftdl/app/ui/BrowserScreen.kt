@@ -1,0 +1,287 @@
+package com.swiftdl.app.ui
+
+import android.annotation.SuppressLint
+import android.graphics.Bitmap
+import android.webkit.CookieManager
+import android.webkit.URLUtil
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.swiftdl.app.model.DetectedMedia
+import com.swiftdl.app.util.Formatters
+
+private val MEDIA_EXTENSIONS = listOf(
+    ".mp4", ".mkv", ".webm", ".avi", ".mov", ".m4v", ".flv", ".3gp",
+    ".mp3", ".m4a", ".aac", ".flac", ".zip", ".rar", ".apk"
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun BrowserScreen(
+    onDownloadDetected: (DetectedMedia) -> Unit
+) {
+    var addressText by remember { mutableStateOf("https://www.google.com") }
+    var currentPageUrl by remember { mutableStateOf("https://www.google.com") }
+    var loadProgress by remember { mutableIntStateOf(0) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    val detectedMediaList = remember { mutableStateListOf<DetectedMedia>() }
+    var showMediaSheet by remember { mutableStateOf(false) }
+
+    fun addDetected(media: DetectedMedia) {
+        if (detectedMediaList.none { it.url == media.url }) {
+            detectedMediaList.add(0, media)
+        }
+    }
+
+    fun navigateTo(input: String) {
+        val trimmed = input.trim()
+        val url = when {
+            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+            trimmed.contains(".") && !trimmed.contains(" ") -> "https://$trimmed"
+            else -> "https://www.google.com/search?q=${android.net.Uri.encode(trimmed)}"
+        }
+        addressText = url
+        webViewRef?.loadUrl(url)
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Top URL bar
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { webViewRef?.goBack() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                }
+                IconButton(onClick = { webViewRef?.goForward() }) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Forward")
+                }
+                OutlinedTextField(
+                    value = addressText,
+                    onValueChange = { addressText = it },
+                    singleLine = true,
+                    placeholder = { Text("Search or enter URL") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { navigateTo(addressText) }),
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { webViewRef?.reload() }) {
+                    Icon(Icons.Rounded.Refresh, contentDescription = "Reload")
+                }
+            }
+
+            if (loadProgress in 1..99) {
+                LinearProgressIndicator(
+                    progress = { loadProgress / 100f },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                )
+            }
+
+            AndroidView(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mediaPlaybackRequiresUserGesture = true
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = true
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                        val ua = settings.userAgentString
+
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                loadProgress = newProgress
+                            }
+                        }
+
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                if (!url.isNullOrBlank()) {
+                                    currentPageUrl = url
+                                    addressText = url
+                                    detectedMediaList.clear()
+                                }
+                            }
+
+                            override fun shouldInterceptRequest(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): WebResourceResponse? {
+                                val reqUrl = request?.url?.toString() ?: return null
+                                val lower = reqUrl.lowercase().substringBefore('?')
+                                if (MEDIA_EXTENSIONS.any { lower.endsWith(it) }) {
+                                    val cookie = runCatching { CookieManager.getInstance().getCookie(reqUrl) }.getOrNull()
+                                    val media = DetectedMedia(
+                                        url = reqUrl,
+                                        fileName = Formatters.extractFileName(reqUrl, null, null),
+                                        mimeType = "video/*",
+                                        referer = currentPageUrl,
+                                        userAgent = ua,
+                                        cookie = cookie
+                                    )
+                                    view?.post { addDetected(media) }
+                                }
+                                return super.shouldInterceptRequest(view, request)
+                            }
+                        }
+
+                        setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
+                            val cookie = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
+                            val guessed = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                            val media = DetectedMedia(
+                                url = url,
+                                fileName = Formatters.sanitizeFileName(guessed),
+                                mimeType = mimetype ?: "application/octet-stream",
+                                sizeBytes = contentLength,
+                                referer = currentPageUrl,
+                                userAgent = userAgent,
+                                cookie = cookie
+                            )
+                            onDownloadDetected(media)
+                        }
+
+                        loadUrl(currentPageUrl)
+                        webViewRef = this
+                    }
+                }
+            )
+        }
+
+        if (detectedMediaList.isNotEmpty()) {
+            ExtendedFloatingActionButton(
+                onClick = { showMediaSheet = true },
+                icon = { Icon(Icons.Rounded.VideoFile, contentDescription = null) },
+                text = { Text("Media Found (${detectedMediaList.size})") },
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+            )
+        }
+    }
+
+    if (showMediaSheet) {
+        ModalBottomSheet(onDismissRequest = { showMediaSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            ) {
+                Text(
+                    text = "Detected Media Links",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(detectedMediaList, key = { it.url }) { media ->
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = media.fileName,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = media.url,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Button(
+                                    onClick = {
+                                        onDownloadDetected(media)
+                                        showMediaSheet = false
+                                    }
+                                ) {
+                                    Icon(Icons.Rounded.Download, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Get")
+                                }
+                            }
+                        }
+                    }
+                }
+                Spacer(modifier = Modifier.height(20.dp))
+            }
+        }
+    }
+}
