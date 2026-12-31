@@ -2,11 +2,13 @@ package com.swiftdl.app.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
+import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +42,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -73,6 +76,7 @@ fun BrowserScreen(
     var addressText by remember { mutableStateOf("https://www.google.com") }
     var currentPageUrl by remember { mutableStateOf("https://www.google.com") }
     var loadProgress by remember { mutableIntStateOf(0) }
+    var desktopMode by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     val detectedMediaList = remember { mutableStateListOf<DetectedMedia>() }
     var showMediaSheet by remember { mutableStateOf(false) }
@@ -122,6 +126,23 @@ fun BrowserScreen(
                 IconButton(onClick = { webViewRef?.reload() }) {
                     Icon(Icons.Default.Refresh, contentDescription = "Reload")
                 }
+                TextButton(
+                    onClick = {
+                        desktopMode = !desktopMode
+                        webViewRef?.let { wv ->
+                            wv.settings.userAgentString = if (desktopMode) {
+                                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                            } else {
+                                WebSettings.getDefaultUserAgent(wv.context)
+                            }
+                            wv.settings.useWideViewPort = true
+                            wv.settings.loadWithOverviewMode = true
+                            wv.reload()
+                        }
+                    }
+                ) {
+                    Text(if (desktopMode) "PC" else "Mob")
+                }
             }
 
             if (loadProgress in 1..99) {
@@ -141,21 +162,60 @@ fun BrowserScreen(
                     WebView(ctx).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.allowContentAccess = true
+                        settings.allowFileAccess = true
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        settings.setSupportMultipleWindows(true)
+                        settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         settings.mediaPlaybackRequiresUserGesture = true
                         settings.useWideViewPort = true
                         settings.loadWithOverviewMode = true
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-                        val ua = settings.userAgentString
-
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                 loadProgress = newProgress
                             }
+
+                            override fun onCreateWindow(
+                                view: WebView?,
+                                isDialog: Boolean,
+                                isUserGesture: Boolean,
+                                resultMsg: Message?
+                            ): Boolean {
+                                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
+                                val tempWebView = WebView(ctx).apply {
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            v: WebView?,
+                                            request: WebResourceRequest?
+                                        ): Boolean {
+                                            val targetUrl = request?.url?.toString()
+                                            if (!targetUrl.isNullOrBlank()) {
+                                                view?.loadUrl(targetUrl)
+                                            }
+                                            destroy()
+                                            return true
+                                        }
+                                    }
+                                }
+                                transport.webView = tempWebView
+                                resultMsg.sendToTarget()
+                                return true
+                            }
                         }
 
                         webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val reqUrl = request?.url?.toString() ?: return false
+                                return !(reqUrl.startsWith("http://") || reqUrl.startsWith("https://"))
+                            }
+
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                 if (!url.isNullOrBlank()) {
                                     currentPageUrl = url
@@ -172,6 +232,7 @@ fun BrowserScreen(
                                 val lower = reqUrl.lowercase().substringBefore('?')
                                 if (MEDIA_EXTENSIONS.any { lower.endsWith(it) }) {
                                     val cookie = runCatching { CookieManager.getInstance().getCookie(reqUrl) }.getOrNull()
+                                    val ua = view?.settings?.userAgentString ?: WebSettings.getDefaultUserAgent(ctx)
                                     val media = DetectedMedia(
                                         url = reqUrl,
                                         fileName = Formatters.extractFileName(reqUrl, null, null),
