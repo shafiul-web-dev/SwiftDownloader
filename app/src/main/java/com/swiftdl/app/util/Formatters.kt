@@ -68,7 +68,9 @@ object Formatters {
 
     private val GENERIC_BASE_NAMES = setOf(
         "movie", "video", "stream", "playback", "videoplayback", "index",
-        "file", "download", "media", "watch", "play", "master", "clip", "source"
+        "file", "download", "media", "watch", "play", "master", "clip", "source",
+        "main", "get", "dl", "link", "view", "cdn", "player", "hd", "sd", "fhd",
+        "360p", "480p", "720p", "1080p", "2160p"
     )
 
     fun isGenericFileName(fileName: String): Boolean {
@@ -81,9 +83,17 @@ object Formatters {
 
     fun cleanPageTitle(title: String?): String? {
         if (title.isNullOrBlank()) return null
-        var cleaned = title.trim()
-        // Strip common site suffixes like " - MovieSite" or " | MovieSite"
-        cleaned = cleaned.split(Regex("\\s+[\\-|–—|]\\s+")).firstOrNull()?.trim().orEmpty()
+        val domainRegex = Regex("\\b[a-z0-9-]+\\.(com|net|org|xyz|info|club|bd|tv|me|io|cc|co|site|online|top|in|pk)\\b", RegexOption.IGNORE_CASE)
+        val parts = title.trim()
+            .split(Regex("\\s+[\\-|–—|]\\s+"))
+            .map { it.trim() }
+            .filter { it.isNotBlank() && !domainRegex.containsMatchIn(it) }
+
+        var cleaned = if (parts.isNotEmpty()) {
+            parts.maxByOrNull { it.length } ?: parts.first()
+        } else {
+            title.trim()
+        }
         cleaned = cleaned.replace(Regex("^(Watch|Download|Stream)\\s+", RegexOption.IGNORE_CASE), "").trim()
         return cleaned.takeIf { it.length >= 2 }?.let { sanitizeFileName(it) }
     }
