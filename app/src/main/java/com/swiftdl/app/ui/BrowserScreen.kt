@@ -25,11 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.VideoFile
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -51,11 +49,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.swiftdl.app.R
 import com.swiftdl.app.model.DetectedMedia
 import com.swiftdl.app.util.Formatters
 
@@ -104,10 +104,10 @@ fun BrowserScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = { webViewRef?.goBack() }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                 }
                 IconButton(onClick = { webViewRef?.goForward() }) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Forward")
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Forward")
                 }
                 OutlinedTextField(
                     value = addressText,
@@ -120,7 +120,7 @@ fun BrowserScreen(
                     modifier = Modifier.weight(1f)
                 )
                 IconButton(onClick = { webViewRef?.reload() }) {
-                    Icon(Icons.Rounded.Refresh, contentDescription = "Reload")
+                    Icon(Icons.Default.Refresh, contentDescription = "Reload")
                 }
             }
 
@@ -211,7 +211,7 @@ fun BrowserScreen(
         if (detectedMediaList.isNotEmpty()) {
             ExtendedFloatingActionButton(
                 onClick = { showMediaSheet = true },
-                icon = { Icon(Icons.Rounded.VideoFile, contentDescription = null) },
+                icon = { Icon(painterResource(R.drawable.ic_video_file), contentDescription = null) },
                 text = { Text("Media Found (${detectedMediaList.size})") },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -272,7 +272,7 @@ fun BrowserScreen(
                                         showMediaSheet = false
                                     }
                                 ) {
-                                    Icon(Icons.Rounded.Download, contentDescription = null)
+                                    Icon(painterResource(R.drawable.ic_download), contentDescription = null)
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Get")
                                 }

@@ -19,15 +19,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -52,9 +48,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.swiftdl.app.R
 import com.swiftdl.app.model.DownloadStatus
 import com.swiftdl.app.model.DownloadTask
 import com.swiftdl.app.util.Formatters
@@ -164,7 +162,7 @@ fun DownloadsScreen(
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(
-                            imageVector = Icons.Rounded.Download,
+                            painter = painterResource(R.drawable.ic_download),
                             contentDescription = null,
                             modifier = Modifier.size(56.dp),
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
@@ -224,7 +222,7 @@ fun DownloadsScreen(
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
         ) {
-            Icon(Icons.Rounded.Add, contentDescription = "Add Download")
+            Icon(Icons.Default.Add, contentDescription = "Add Download")
         }
     }
 
@@ -330,23 +328,23 @@ private fun DownloadCard(
                 when (task.status) {
                     DownloadStatus.DOWNLOADING, DownloadStatus.CONNECTING, DownloadStatus.QUEUED -> {
                         IconButton(onClick = onPause) {
-                            Icon(Icons.Rounded.Pause, contentDescription = "Pause")
+                            Icon(painterResource(R.drawable.ic_pause), contentDescription = "Pause")
                         }
                     }
                     DownloadStatus.PAUSED -> {
                         IconButton(onClick = onResume) {
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = "Resume")
+                            Icon(Icons.Default.PlayArrow, contentDescription = "Resume")
                         }
                     }
                     DownloadStatus.FAILED -> {
                         IconButton(onClick = onResume) {
-                            Icon(Icons.Rounded.Refresh, contentDescription = "Retry")
+                            Icon(Icons.Default.Refresh, contentDescription = "Retry")
                         }
                     }
                     DownloadStatus.COMPLETED -> {
                         IconButton(onClick = onOpen) {
                             Icon(
-                                Icons.Rounded.FolderOpen,
+                                painter = painterResource(R.drawable.ic_folder_open),
                                 contentDescription = "Open",
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -356,7 +354,7 @@ private fun DownloadCard(
 
                 IconButton(onClick = onDelete) {
                     Icon(
-                        Icons.Rounded.Delete,
+                        Icons.Default.Delete,
                         contentDescription = "Delete",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -385,7 +383,7 @@ private fun DownloadCard(
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.CheckCircle,
+                        imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(16.dp)
@@ -403,7 +401,7 @@ private fun DownloadCard(
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
-                        imageVector = Icons.Rounded.ErrorOutline,
+                        painter = painterResource(R.drawable.ic_error_outline),
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(15.dp)
