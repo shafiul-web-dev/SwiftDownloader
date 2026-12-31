@@ -2,7 +2,6 @@ package com.swiftdl.app.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
-import android.os.Message
 import android.webkit.CookieManager
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -11,6 +10,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import java.io.ByteArrayInputStream
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,6 +67,23 @@ private val MEDIA_EXTENSIONS = listOf(
     ".mp3", ".m4a", ".aac", ".flac", ".zip", ".rar", ".apk"
 )
 
+private val AD_HOST_KEYWORDS = listOf(
+    "doubleclick.net", "googlesyndication.com", "googleadservices.com",
+    "popads.net", "popcash.net", "propellerads", "adsterra", "adsco.re",
+    "exoclick", "juicyads", "trafficjunky", "onclickalgo", "mgid.com",
+    "taboola.com", "outbrain.com", "histats.com", "1xbet", "bet365",
+    "melbet", "mostbet", "linebet", "adnxs.com", "pubmatic.com",
+    "rubiconproject.com", "criteo.com", "bidswitch.net", "tapad.com",
+    "tsyndicate.com", "realsrv.com", "acint.net", "richpush", "pushame",
+    "monetag", "a-ads.com", "coinzilla", "hilltopads"
+)
+
+private fun isAdUrl(url: String): Boolean {
+    val host = runCatching { android.net.Uri.parse(url).host?.lowercase().orEmpty() }.getOrDefault("")
+    if (host.isBlank()) return false
+    return AD_HOST_KEYWORDS.any { host.contains(it) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -78,6 +95,7 @@ fun BrowserScreen(
     var currentPageTitle by remember { mutableStateOf("") }
     var loadProgress by remember { mutableIntStateOf(0) }
     var desktopMode by remember { mutableStateOf(false) }
+    var adBlockEnabled by remember { mutableStateOf(true) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
     val detectedMediaList = remember { mutableStateListOf<DetectedMedia>() }
     var showMediaSheet by remember { mutableStateOf(false) }
@@ -128,6 +146,11 @@ fun BrowserScreen(
                     Icon(Icons.Default.Refresh, contentDescription = "Reload")
                 }
                 TextButton(
+                    onClick = { adBlockEnabled = !adBlockEnabled }
+                ) {
+                    Text(if (adBlockEnabled) "AdOff" else "AdOn")
+                }
+                TextButton(
                     onClick = {
                         desktopMode = !desktopMode
                         webViewRef?.let { wv ->
@@ -167,7 +190,7 @@ fun BrowserScreen(
                         settings.allowContentAccess = true
                         settings.allowFileAccess = true
                         settings.javaScriptCanOpenWindowsAutomatically = true
-                        settings.setSupportMultipleWindows(true)
+                        settings.setSupportMultipleWindows(false)
                         settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         settings.mediaPlaybackRequiresUserGesture = true
                         settings.useWideViewPort = true
@@ -185,33 +208,6 @@ fun BrowserScreen(
                                     currentPageTitle = title
                                 }
                             }
-
-                            override fun onCreateWindow(
-                                view: WebView?,
-                                isDialog: Boolean,
-                                isUserGesture: Boolean,
-                                resultMsg: Message?
-                            ): Boolean {
-                                val transport = resultMsg?.obj as? WebView.WebViewTransport ?: return false
-                                val tempWebView = WebView(ctx).apply {
-                                    webViewClient = object : WebViewClient() {
-                                        override fun shouldOverrideUrlLoading(
-                                            v: WebView?,
-                                            request: WebResourceRequest?
-                                        ): Boolean {
-                                            val targetUrl = request?.url?.toString()
-                                            if (!targetUrl.isNullOrBlank()) {
-                                                view?.loadUrl(targetUrl)
-                                            }
-                                            destroy()
-                                            return true
-                                        }
-                                    }
-                                }
-                                transport.webView = tempWebView
-                                resultMsg.sendToTarget()
-                                return true
-                            }
                         }
 
                         webViewClient = object : WebViewClient() {
@@ -220,7 +216,31 @@ fun BrowserScreen(
                                 request: WebResourceRequest?
                             ): Boolean {
                                 val reqUrl = request?.url?.toString() ?: return false
-                                return !(reqUrl.startsWith("http://") || reqUrl.startsWith("https://"))
+                                if (!(reqUrl.startsWith("http://") || reqUrl.startsWith("https://"))) {
+                                    return true
+                                }
+                                if (adBlockEnabled && isAdUrl(reqUrl)) {
+                                    return true
+                                }
+                                val lower = reqUrl.lowercase().substringBefore('?')
+                                if (MEDIA_EXTENSIONS.any { lower.endsWith(it) }) {
+                                    val cookie = runCatching { CookieManager.getInstance().getCookie(reqUrl) }.getOrNull()
+                                    val ua = view?.settings?.userAgentString ?: WebSettings.getDefaultUserAgent(ctx)
+                                    val rawName = Formatters.extractFileName(reqUrl, null, null)
+                                    val resolvedName = Formatters.resolvePreferredFileName(rawName, currentPageTitle)
+                                    onDownloadDetected(
+                                        DetectedMedia(
+                                            url = reqUrl,
+                                            fileName = resolvedName,
+                                            mimeType = "application/octet-stream",
+                                            referer = currentPageUrl,
+                                            userAgent = ua,
+                                            cookie = cookie
+                                        )
+                                    )
+                                    return true
+                                }
+                                return false
                             }
 
                             override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -242,6 +262,13 @@ fun BrowserScreen(
                                 request: WebResourceRequest?
                             ): WebResourceResponse? {
                                 val reqUrl = request?.url?.toString() ?: return null
+                                if (adBlockEnabled && isAdUrl(reqUrl)) {
+                                    return WebResourceResponse(
+                                        "text/plain",
+                                        "utf-8",
+                                        ByteArrayInputStream(ByteArray(0))
+                                    )
+                                }
                                 val lower = reqUrl.lowercase().substringBefore('?')
                                 if (MEDIA_EXTENSIONS.any { lower.endsWith(it) }) {
                                     val cookie = runCatching { CookieManager.getInstance().getCookie(reqUrl) }.getOrNull()
