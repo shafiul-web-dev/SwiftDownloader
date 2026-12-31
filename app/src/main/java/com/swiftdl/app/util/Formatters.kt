@@ -83,19 +83,10 @@ object Formatters {
 
     fun cleanPageTitle(title: String?): String? {
         if (title.isNullOrBlank()) return null
-        val domainRegex = Regex("\\b[a-z0-9-]+\\.(com|net|org|xyz|info|club|bd|tv|me|io|cc|co|site|online|top|in|pk)\\b", RegexOption.IGNORE_CASE)
-        val parts = title.trim()
-            .split(Regex("\\s+[\\-|–—|]\\s+"))
-            .map { it.trim() }
-            .filter { it.isNotBlank() && !domainRegex.containsMatchIn(it) }
-
-        var cleaned = if (parts.isNotEmpty()) {
-            parts.maxByOrNull { it.length } ?: parts.first()
-        } else {
-            title.trim()
-        }
-        cleaned = cleaned.replace(Regex("^(Watch|Download|Stream)\\s+", RegexOption.IGNORE_CASE), "").trim()
-        return cleaned.takeIf { it.length >= 2 }?.let { sanitizeFileName(it) }
+        val cleaned = title.trim()
+            .replace(Regex("^(Watch|Download|Stream)\\s+", RegexOption.IGNORE_CASE), "")
+            .trim()
+        return cleaned.takeIf { it.length >= 2 }?.let { sanitizeFileName(it).take(150) }
     }
 
     fun resolvePreferredFileName(rawFileName: String, pageTitle: String?): String {
