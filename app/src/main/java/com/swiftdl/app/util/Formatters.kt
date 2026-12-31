@@ -65,4 +65,33 @@ object Formatters {
             "download_${System.currentTimeMillis()}.bin"
         }
     }
+
+    private val GENERIC_BASE_NAMES = setOf(
+        "movie", "video", "stream", "playback", "videoplayback", "index",
+        "file", "download", "media", "watch", "play", "master", "clip", "source"
+    )
+
+    fun isGenericFileName(fileName: String): Boolean {
+        val base = fileName.substringBeforeLast('.').trim().lowercase()
+        if (base.isBlank() || base.startsWith("download_")) return true
+        if (base in GENERIC_BASE_NAMES) return true
+        if (base.all { it.isDigit() } && base.length <= 8) return true
+        return false
+    }
+
+    fun cleanPageTitle(title: String?): String? {
+        if (title.isNullOrBlank()) return null
+        var cleaned = title.trim()
+        // Strip common site suffixes like " - MovieSite" or " | MovieSite"
+        cleaned = cleaned.split(Regex("\\s+[\\-|–—|]\\s+")).firstOrNull()?.trim().orEmpty()
+        cleaned = cleaned.replace(Regex("^(Watch|Download|Stream)\\s+", RegexOption.IGNORE_CASE), "").trim()
+        return cleaned.takeIf { it.length >= 2 }?.let { sanitizeFileName(it) }
+    }
+
+    fun resolvePreferredFileName(rawFileName: String, pageTitle: String?): String {
+        if (!isGenericFileName(rawFileName)) return sanitizeFileName(rawFileName)
+        val titleBase = cleanPageTitle(pageTitle) ?: return sanitizeFileName(rawFileName)
+        val ext = rawFileName.substringAfterLast('.', "").takeIf { it.isNotBlank() && it.length <= 6 } ?: "mp4"
+        return sanitizeFileName("$titleBase.$ext")
+    }
 }

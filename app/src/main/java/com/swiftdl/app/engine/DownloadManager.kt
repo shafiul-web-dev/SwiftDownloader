@@ -206,7 +206,10 @@ class DownloadManager(
 
         try {
             val probe = probeUrl(task)
-            val resolvedName = if (task.fileName.startsWith("download_") || !task.fileName.contains('.')) {
+            val resolvedName = if (
+                (Formatters.isGenericFileName(task.fileName) || !task.fileName.contains('.')) &&
+                !Formatters.isGenericFileName(probe.fileName)
+            ) {
                 probe.fileName
             } else {
                 task.fileName

@@ -75,6 +75,7 @@ fun BrowserScreen(
 ) {
     var addressText by remember { mutableStateOf("https://www.google.com") }
     var currentPageUrl by remember { mutableStateOf("https://www.google.com") }
+    var currentPageTitle by remember { mutableStateOf("") }
     var loadProgress by remember { mutableIntStateOf(0) }
     var desktopMode by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
@@ -179,6 +180,12 @@ fun BrowserScreen(
                                 loadProgress = newProgress
                             }
 
+                            override fun onReceivedTitle(view: WebView?, title: String?) {
+                                if (!title.isNullOrBlank()) {
+                                    currentPageTitle = title
+                                }
+                            }
+
                             override fun onCreateWindow(
                                 view: WebView?,
                                 isDialog: Boolean,
@@ -224,6 +231,12 @@ fun BrowserScreen(
                                 }
                             }
 
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                view?.title?.takeIf { it.isNotBlank() }?.let {
+                                    currentPageTitle = it
+                                }
+                            }
+
                             override fun shouldInterceptRequest(
                                 view: WebView?,
                                 request: WebResourceRequest?
@@ -233,9 +246,11 @@ fun BrowserScreen(
                                 if (MEDIA_EXTENSIONS.any { lower.endsWith(it) }) {
                                     val cookie = runCatching { CookieManager.getInstance().getCookie(reqUrl) }.getOrNull()
                                     val ua = view?.settings?.userAgentString ?: WebSettings.getDefaultUserAgent(ctx)
+                                    val rawName = Formatters.extractFileName(reqUrl, null, null)
+                                    val resolvedName = Formatters.resolvePreferredFileName(rawName, currentPageTitle)
                                     val media = DetectedMedia(
                                         url = reqUrl,
-                                        fileName = Formatters.extractFileName(reqUrl, null, null),
+                                        fileName = resolvedName,
                                         mimeType = "video/*",
                                         referer = currentPageUrl,
                                         userAgent = ua,
@@ -250,9 +265,10 @@ fun BrowserScreen(
                         setDownloadListener { url, userAgent, contentDisposition, mimetype, contentLength ->
                             val cookie = runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
                             val guessed = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                            val resolvedName = Formatters.resolvePreferredFileName(guessed, currentPageTitle)
                             val media = DetectedMedia(
                                 url = url,
-                                fileName = Formatters.sanitizeFileName(guessed),
+                                fileName = resolvedName,
                                 mimeType = mimetype ?: "application/octet-stream",
                                 sizeBytes = contentLength,
                                 referer = currentPageUrl,
